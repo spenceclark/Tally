@@ -1,0 +1,73 @@
+[project]
+name = "tally"
+version = "0.1.0"
+description = "Group expense splitter: a tour of the Pydantic stack (pydantic, pydantic-ai, pydantic-ai-harness, pydantic-evals, logfire, monty, DBOS)."
+readme = "README.md"
+authors = [
+    { name = "Spencer Clark", email = "spenceclark@gmail.com" }
+]
+requires-python = ">=3.14"
+dependencies = [
+    "logfire>=6.0.1",
+    "pydantic>=2.14.4",
+    "pydantic-ai-harness[code-mode,dbos]>=0.77.0",
+    "pydantic-ai-slim[anthropic,evals,logfire]>=2.77.0",
+    "pydantic-evals>=2.77.0",
+    "pydantic-monty>=1.7.0",
+    "pydantic-settings>=2.16.3",
+]
+
+[project.scripts]
+tally = "tally.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.12.13,<0.13.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pyright>=1.1.414",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "ruff>=0.17.6",
+]
+
+# ---------------------------------------------------------------- ruff
+[tool.ruff]
+target-version = "py314"
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = [
+    "E", "W",   # pycodestyle
+    "F",        # pyflakes
+    "I",        # isort
+    "UP",       # pyupgrade (modern syntax for 3.14)
+    "B",        # bugbear
+    "SIM",      # simplify
+    "RUF",      # ruff-specific
+    "ASYNC",    # async pitfalls
+    "PT",       # pytest style
+]
+# NB: deliberately NOT enabling TC/TCH (type-checking imports). Pydantic and
+# pydantic-ai resolve annotations at runtime, so imports must stay real.
+
+[tool.ruff.format]
+quote-style = "double"
+
+# ---------------------------------------------------------------- pyright / pylance
+# Pylance reads this section too, so the editor and the CLI agree.
+[tool.pyright]
+pythonVersion = "3.14"
+typeCheckingMode = "strict"
+venvPath = "."
+venv = ".venv"
+include = ["src", "tests"]
+
+# ---------------------------------------------------------------- pytest
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "-ra"
