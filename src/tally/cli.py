@@ -90,12 +90,20 @@ async def _runs() -> None:
 
 
 async def _ask(question: str, conversation_id: str) -> None:
+    from pydantic_ai import RunUsage
+
     from tally.chat import ask, open_store
 
-    result = await ask(open_store(), question, conversation_id=conversation_id)
+    store = open_store()
+    # A run that continues a conversation reports the conversation's running total as
+    # `result.usage`, so this turn's share is the total minus what was there before.
+    earlier = await store.load(conversation_id)
+    before = earlier.usage if earlier is not None else RunUsage()
+
+    result = await ask(store, question, conversation_id=conversation_id)
     print(result.output)
-    print(f"\n[usage] this turn         : {result.usage}")
-    print(f"[usage] whole conversation: {result.conversation.usage}")
+    print(f"\n[usage] this turn         : {result.usage - before}")
+    print(f"[usage] whole conversation: {result.usage}")
 
 
 async def _chats() -> None:

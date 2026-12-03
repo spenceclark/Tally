@@ -18,9 +18,12 @@ conversation in the record's `metadata` (set with `store.update`). The `Ledger` 
 round-trips through `model_dump(mode="json")` / `Ledger.model_validate(...)`.
 """
 
-from pydantic_ai import AgentRunResult
+from pydantic_ai import AgentRunResult, Conversation
 from pydantic_ai_harness.conversation_store import SqliteConversationStore
 
+from tally.agents.assistant import assistant
+from tally.deps import TallyDeps
+from tally.models import Ledger
 from tally.settings import get_settings
 
 
@@ -34,25 +37,28 @@ def open_store() -> SqliteConversationStore:
 async def ask(
     store: SqliteConversationStore, question: str, *, conversation_id: str
 ) -> AgentRunResult[str]:
-    """Ask the assistant one question, continuing the stored conversation.
+    """Ask the assistant one question, continuing the stored conversation."""
 
-    TODO:
-      1. `conversation = await store.load(conversation_id)`, or a new
-         `Conversation(conversation_id=conversation_id)` if it's `None`
-         (import `Conversation` from pydantic_ai).
-      2. Rebuild the deps: `record = await store.read_record(conversation_id)`. If it has
-         `record.metadata["ledger"]`, `TallyDeps(ledger=Ledger.model_validate(...))`,
-         otherwise `TallyDeps()`.
-      3. `result = await assistant.run(question, conversation=conversation, deps=deps)`
-         (import `assistant` inside this function, like cli.py does).
-      4. `await store.save(result.conversation)`. Save the *result's* conversation: it has the
-         new messages, the updated usage, and the advanced revision.
-      5. If `deps.ledger` is set, `await store.update(conversation_id, metadata={"ledger":
-         deps.ledger.model_dump(mode="json")})`. `update` must come after `save`, because it
-         raises for a conversation the store doesn't have yet.
-      6. `return result`.
+    # Load the conversation from the store, or create a new one if it doesn't exist.
+    conversation = await store.load(conversation_id)
+    if conversation is None:
+        conversation = Conversation(conversation_id=conversation_id)
 
-    Bonus: title new conversations with `store.update(..., title=..., expected_title=None)`
-    (`expected_title=None` means "only if it has no title yet"), so `tally chats` reads well.
-    """
-    raise NotImplementedError("TODO: chat.ask")
+    # Read the record from the store to get the ledger from metadata, if it exists.
+    record = await store.read_record(conversation_id)
+    if record is not None and record.metadata and "ledger" in record.metadata:
+        deps = TallyDeps(ledger=Ledger.model_validate(record.metadata["ledger"]))
+    else:
+        deps = TallyDeps()
+
+    # Call the assistant agent
+    result = await assistant.run(question, conversation=conversation, deps=deps)
+
+    # Save the updated conversation and ledger back to the store.
+    await store.save(result.conversation)
+    if deps.ledger is not None:
+        await store.update(
+            conversation_id, metadata={"ledger": deps.ledger.model_dump(mode="json")}
+        )
+
+    return result

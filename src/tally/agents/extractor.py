@@ -25,6 +25,10 @@ Amounts:
   expense description. Do not attempt to convert currencies yourself; just note the discrepancy.
 - Record each amount exactly as written in the message ("£84" -> 84.00).
 - "£20 each for three of us" -> one expense per person, never a computed total.
+- The sender is usually one of the people named. Only add "Me" for the sender when they
+  clearly paid or shared a cost and their name never appears in the message.
+- If the message gives a head count ("all four of us"), `people` must have exactly that
+  many names.
 
 If something is unclear, choose the most likely reading and mention it in an expense description.
 """

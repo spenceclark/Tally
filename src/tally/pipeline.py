@@ -6,26 +6,24 @@ Your code decides the order: extractor -> settler. The model never chooses.
   that dies halfway resumes instead of starting again (see tally/durability.py).
 """
 
+import logfire
 from dbos import DBOS
 from pydantic_ai import RunUsage
 
+from tally.agents.extractor import extractor
+from tally.agents.settler import settler
+from tally.deps import TallyDeps
 from tally.models import Settlement
 
 
 async def settle(message: str, *, usage: RunUsage | None = None) -> Settlement:
-    """Turn a free-text expenses message into a `Settlement`.
+    """Turn a free-text expenses message into a `Settlement`."""
 
-    TODO:
-      1. `deps = TallyDeps()` (one object shared by both runs: tally/deps.py)
-      2. `extracted = await extractor.run(message, deps=deps, usage=usage)`
-         (its output validator stores the ledger on `deps`)
-      3. `settled = await settler.run("Settle up.", deps=deps, usage=extracted.usage)`
-         Passing `usage` along adds up tokens/cost across both agents.
-      4. return `settled.output`
-    Logfire: wrap it in `with logfire.span("settle {message=}", message=message):` so both
-    agent runs (and the Monty sessions inside them) nest under one parent span.
-    """
-    raise NotImplementedError("TODO: pipeline.settle")
+    deps = TallyDeps()
+    with logfire.span("settle {message=}", message=message):
+        extracted = await extractor.run(message, deps=deps, usage=usage)
+        settled = await settler.run("Settle up.", deps=deps, usage=extracted.usage)
+    return settled.output
 
 
 @DBOS.workflow()
