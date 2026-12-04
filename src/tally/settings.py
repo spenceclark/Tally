@@ -36,6 +36,9 @@ class Settings(BaseSettings):
 
     # Read without the TALLY_ prefix so the standard variable name works.
     anthropic_api_key: SecretStr | None = Field(default=None, validation_alias="ANTHROPIC_API_KEY")
+    # Logfire reads LOGFIRE_TOKEN from os.environ only, never from `.env`. Reading it here lets
+    # `setup_observability` pass it on, so traces are sent however the process was started.
+    logfire_token: SecretStr | None = Field(default=None, validation_alias="LOGFIRE_TOKEN")
 
     def export_provider_keys(self) -> None:
         """pydantic-ai reads provider keys from os.environ, not from this object.

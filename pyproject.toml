@@ -8,13 +8,15 @@ authors = [
 ]
 requires-python = ">=3.14"
 dependencies = [
-    "logfire>=6.0.1",
+    "fastapi>=0.165.1",
+    "logfire[fastapi]>=6.0.1",
     "pydantic>=2.14.4",
     "pydantic-ai-harness[code-mode,dbos]>=0.77.0",
     "pydantic-ai-slim[anthropic,evals,logfire]>=2.77.0",
     "pydantic-evals>=2.77.0",
     "pydantic-monty>=1.7.0",
     "pydantic-settings>=2.16.3",
+    "uvicorn>=0.55.0",
 ]
 
 [project.scripts]
@@ -26,6 +28,7 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
+    "httpx>=0.29.0",
     "pyright>=1.1.414",
     "pytest>=9.2.0",
     "pytest-asyncio>=1.5.0",
@@ -71,3 +74,5 @@ testpaths = ["tests"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 addopts = "-ra"
+# Tests never configure Logfire (nothing should be sent), so its "not configured" warning is noise.
+filterwarnings = ["ignore:No logs or spans will be created:UserWarning"]

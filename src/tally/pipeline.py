@@ -13,21 +13,23 @@ from pydantic_ai import RunUsage
 from tally.agents.extractor import extractor
 from tally.agents.settler import settler
 from tally.deps import TallyDeps
-from tally.models import Settlement
+from tally.models import NeedsClarification, Settlement
 
 
-async def settle(message: str, *, usage: RunUsage | None = None) -> Settlement:
-    """Turn a free-text expenses message into a `Settlement`."""
+async def settle(message: str, *, usage: RunUsage | None = None) -> Settlement | NeedsClarification:
+    """Turn a free-text expenses message into a `Settlement` or `NeedsClarification`."""
 
     deps = TallyDeps()
     with logfire.span("settle {message=}", message=message):
         extracted = await extractor.run(message, deps=deps, usage=usage)
+        if isinstance(extracted.output, NeedsClarification):
+            return extracted.output
         settled = await settler.run("Settle up.", deps=deps, usage=extracted.usage)
     return settled.output
 
 
 @DBOS.workflow()
-async def settle_durably(message: str) -> Settlement:
+async def settle_durably(message: str) -> Settlement | NeedsClarification:
     """`settle`, as a DBOS workflow (the body is done; the understanding is yours).
 
     Make sure you can explain why this one line is enough:

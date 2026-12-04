@@ -35,6 +35,16 @@ def _unique(names: list[str]) -> list[str]:
 type Names = Annotated[list[str], AfterValidator(_unique)]
 
 
+class NeedsClarification(BaseModel):
+    """What the extractor can't fill in without asking the sender."""
+
+    questions: list[str] = Field(
+        min_length=1,
+        description="Questions that need clarification from the sender. "
+        "One missing or unclear thing per question",
+    )
+
+
 class Expense(BaseModel):
     """Each separate cost mentioned, one entry per payment."""
 
@@ -81,6 +91,11 @@ class Ledger(BaseModel):
     )
     currency: str = Field(
         pattern="^[A-Z]{3}$", description="The currency used in the ledger, e.g. 'GBP'"
+    )
+    assumptions: list[str] = Field(
+        default_factory=list,
+        description="Guesses made where the message didn't say, e.g. who shared a cost. "
+        "Not facts the message states.",
     )
 
     @computed_field

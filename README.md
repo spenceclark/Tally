@@ -26,9 +26,11 @@ It's a small, clear problem where each part of the Pydantic stack has a real job
 | **Harness: SubAgents** | `src/tally/agents/assistant.py` | delegation: one `delegate_task` tool over a roster of agents, with deps and usage forwarded |
 | **Multi-agent (core)** | `src/tally/pipeline.py` | programmatic hand-off: your code runs extractor then settler, with shared deps and `usage` |
 | **Pydantic Evals** | `src/tally/evals/dataset.py` | `Dataset`/`Case`, a custom deterministic evaluator, `LLMJudge`, and `HasMatchingSpan` (trace-based) |
+| **Online evaluation** | `src/tally/evals/online.py` | the `Brief` evaluator and an `LLMJudge`, attached to the assistant with `OnlineEvaluation`, score every live reply in the background. Results show up in Logfire |
 | **ConversationStore** | `src/tally/chat.py` | `tally ask` is a chat that survives the process: `Conversation` + `SqliteConversationStore` load/save by id, with the ledger kept in the record's `metadata` |
 | **Durability (DBOS)** | `src/tally/pipeline.py`, `src/tally/durability.py` *(config done)* | `tally settle` as a `@DBOS.workflow`. `DBOSDurability()` on the agents journals each model call, so a crashed run resumes where it stopped |
-| **Logfire** | `src/tally/observability.py` *(done)* | `instrument_pydantic_ai`, `instrument_pydantic`, `instrument_monty`; custom spans are up to you |
+| **Logfire** | `src/tally/observability.py` *(done)* | `instrument_pydantic_ai`, `instrument_pydantic`, `instrument_monty`, `instrument_fastapi`; custom spans are up to you |
+| **Web chat (FastAPI)** | `src/tally/web/` *(done)* | `tally serve`: a small JSON API over `chat.ask` plus a one-page chat UI. It shares the conversation store with `tally ask` |
 
 ```
 message ──► extractor ──► Ledger (stored on TallyDeps) ──► settler ──► Settlement
@@ -40,6 +42,7 @@ evals ──► pipeline × N cases ──► NetBalancesMatch / LLMJudge / HasM
 
 tally settle ──► settle_durably (DBOS workflow) ──► settle      journal: .tally/dbos.sqlite
 tally ask    ──► load Conversation ─► assistant ─► save        store:   .tally/conversations.sqlite
+tally serve  ──► FastAPI ─► same ask() as above                 (same store)
 ```
 
 **Two kinds of persistence:**
@@ -89,6 +92,9 @@ the concept and the exact API to use. Suggested order:
 7. `evals/dataset.py`: cases + `NetBalancesMatch`, then `uv run tally eval`.
 8. `agents/assistant.py` instructions and `chat.py` `ask`. Then `uv run tally ask "..."`,
    ask a follow-up, and check `uv run tally chats`.
+9. `evals/online.py`: evaluators that score live replies. Ask something, then look at
+   Live monitoring in Logfire.
+10. `uv run tally serve` and chat in the browser (plumbing, done; see below).
 
 `tests/test_plumbing.py` and `tests/test_persistence.py` have offline examples of driving `CodeMode` and `SubAgents` with a
 scripted `FunctionModel`, plus a conversation-store round trip and a DBOS workflow that runs
@@ -117,6 +123,30 @@ Two things to know while developing:
 - `durability.py` pins `application_version`, so you can edit code between a crash and the
   rerun. By default DBOS only recovers runs recorded by identical workflow code.
 
+### The web chat
+
+```powershell
+uv run tally serve                # then open http://127.0.0.1:8000
+uv run tally serve --port 8765
+```
+
+The sidebar lists stored conversations, newest first. Click one to carry on asking in it,
+or press **+ New chat**. A new chat takes its first question as its title. Each reply shows
+how many model requests that turn took (sub-agents included) and how long it took.
+
+The web chat and `tally ask` use the same store, so a chat started in either shows up in both.
+The API behind the page:
+
+```
+GET  /api/conversations                 stored conversations, most recent first
+POST /api/conversations                 a fresh id (stored on its first message)
+GET  /api/conversations/{id}            its messages, as user/assistant turns
+POST /api/conversations/{id}/messages   {"question": "..."} -> {"reply": "...", "requests": N}
+```
+
+FastAPI also serves interactive API docs at `/docs`. `tests/test_web.py` drives the API
+offline with a scripted `TestModel`.
+
 ## Commands
 
 ```powershell
@@ -127,6 +157,7 @@ uv run tally runs
 uv run tally ask --chat ski "We did a weekend away... who owes what?"
 uv run tally ask --chat ski "What if Dan already paid Alice back?"
 uv run tally chats
+uv run tally serve                      # web chat on http://127.0.0.1:8000
 uv run tally eval
 ```
 

@@ -7,6 +7,7 @@
     uv run tally runs                         # recent workflows and their status
     uv run tally ask "<question>"             # assistant chat (SubAgents), stored per --chat
     uv run tally chats                        # stored conversations
+    uv run tally serve                        # web chat on http://127.0.0.1:8000 (FastAPI)
     uv run tally eval                         # run the eval dataset
 
 App modules are imported *inside* the commands, after `setup_observability()`, so that
@@ -63,6 +64,7 @@ async def _settle(message: str, workflow_id: str | None, crash_after: float | No
     from dbos import SetWorkflowID
 
     from tally.durability import dbos_runtime
+    from tally.models import NeedsClarification
     from tally.pipeline import settle_durably  # import before launch: registers the workflow
 
     workflow_id = workflow_id or f"settle-{uuid.uuid4().hex[:8]}"
@@ -71,8 +73,17 @@ async def _settle(message: str, workflow_id: str | None, crash_after: float | No
         _crash_after(crash_after)
 
     with dbos_runtime(), SetWorkflowID(workflow_id):
-        settlement = await settle_durably(message)
-    print(settlement.model_dump_json(indent=2))
+        result = await settle_durably(message)
+
+    if isinstance(result, NeedsClarification):
+        print("I need to know a bit more first:")
+        for question in result.questions:
+            print(f"  - {question}")
+        # The question is this workflow's finished result, so rerunning the same id would only
+        # replay it. A new run (no --id, or a new one) reads the message with your answers.
+        print("\nAdd the answers to your message and run `tally settle` again (with a new --id).")
+        return
+    print(result.model_dump_json(indent=2))
 
 
 async def _runs() -> None:
@@ -104,6 +115,19 @@ async def _ask(question: str, conversation_id: str) -> None:
     print(result.output)
     print(f"\n[usage] this turn         : {result.usage - before}")
     print(f"[usage] whole conversation: {result.usage}")
+    await _finish_online_evaluations()
+
+
+async def _finish_online_evaluations() -> None:
+    """Let background online evaluators finish before the process exits.
+
+    `OnlineEvaluation` scores a run *after* it returns, as background tasks on this event
+    loop. A long-running server never notices, but a CLI that exits straight away would kill
+    them half-way, and their results would never reach Logfire.
+    """
+    from pydantic_evals.online import wait_for_evaluations
+
+    await wait_for_evaluations()
 
 
 async def _chats() -> None:
@@ -113,6 +137,15 @@ async def _chats() -> None:
         updated = f"{record.updated_at:%Y-%m-%d %H:%M}"
         requests = f"{record.usage.requests} requests"
         print(f"{record.conversation_id:<20} {updated}  {requests:<13} {record.title or ''}")
+
+
+def _serve(host: str, port: int) -> None:
+    import uvicorn
+
+    from tally.web.app import create_app
+
+    print(f"Tally chat on http://{host}:{port}  (Ctrl+C to stop)")
+    uvicorn.run(create_app(), host=host, port=port, log_level="warning")
 
 
 async def _eval() -> None:
@@ -137,6 +170,10 @@ def _parser() -> argparse.ArgumentParser:
     ask.add_argument("--chat", default="default", help="conversation id (default: %(default)s)")
     sub.add_parser("chats", help="list stored conversations")
 
+    serve = sub.add_parser("serve", help="web chat for the assistant (FastAPI)")
+    serve.add_argument("--host", default="127.0.0.1", help="default: %(default)s")
+    serve.add_argument("--port", type=int, default=8000, help="default: %(default)s")
+
     sub.add_parser("eval", help="run the eval dataset")
     return parser
 
@@ -160,6 +197,8 @@ def main() -> None:
             asyncio.run(_ask(args.question, args.chat))
         case "chats":
             asyncio.run(_chats())
+        case "serve":
+            _serve(args.host, args.port)
         case "eval":
             asyncio.run(_eval())
         case _:

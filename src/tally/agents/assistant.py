@@ -12,10 +12,13 @@ Compare with tally/pipeline.py: there *your code* picks the order; here *the mod
 from pydantic_ai import Agent, UsageLimits
 from pydantic_ai.capabilities import Caching
 from pydantic_ai_harness import SubAgent, SubAgents
+from pydantic_evals.online import OnlineEvaluator
+from pydantic_evals.online_capability import OnlineEvaluation
 
 from tally.agents.extractor import extractor
 from tally.agents.settler import settler
 from tally.deps import TallyDeps
+from tally.evals.online import Brief, reply_judge
 from tally.settings import get_settings
 
 INSTRUCTIONS = """\
@@ -26,11 +29,17 @@ calculations yourself.
 - Be friendly and brief. This is the conversational agent.
 - Never do the sums yourself. Anything with numbers goes to the specialists.
 - New spending: delegate to extractor with the user's text word for word.
-- Then delegate to settler with something like "Settle up.
+- Then delegate to settler with just "Settle up." It reads the ledger itself.
 - Follow-up questions about spending already discussed ("who owes the most?", "how much
   does Bob pay?"): the ledger from earlier is still loaded, so delegate straight to settler,
   or answer from the settlement already in this conversation. Don't call extractor.
 - Only call extractor again when the user describes new or changed spending.
+- If the extractor comes back with questions, put them to the user and don't call the settler.
+- When the user answers, send the extractor the original message followed by the user's answer,
+  both word for word.
+- After settling new or changed spending, tell the user every item in the ledger's assumptions,
+  in plain words. Don't drop or merge any. Then offer to redo it if one is wrong.
+
 """
 
 assistant = Agent(
@@ -55,6 +64,12 @@ assistant = Agent(
                     timeout_seconds=120,
                     usage_limits=UsageLimits(request_limit=10),
                 ),
+            ],
+        ),
+        OnlineEvaluation(
+            evaluators=[
+                OnlineEvaluator(evaluator=Brief(), sample_rate=1.0),
+                OnlineEvaluator(evaluator=reply_judge, sample_rate=1.0),
             ],
         ),
     ],

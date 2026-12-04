@@ -18,14 +18,17 @@ def setup_observability(*, send_to_logfire: bool | None = None) -> None:
     """Configure Logfire and turn on the integrations. Safe to call more than once.
 
     `send_to_logfire=None` means 'if-token-present': data is only sent when `.logfire/`
-    (from `uvx logfire-cli wizard`) or LOGFIRE_TOKEN exists. Tests pass `False`.
+    (from `uvx logfire-cli wizard`) or LOGFIRE_TOKEN (environment or `.env`) exists.
+    Tests pass `False`.
     """
     global _configured
     if _configured:
         return
 
     settings = get_settings()
+    token = settings.logfire_token.get_secret_value() if settings.logfire_token else None
     logfire.configure(
+        token=token,  # None: fall back to LOGFIRE_TOKEN in the environment, or .logfire/
         service_name="tally",
         environment=settings.environment,
         send_to_logfire="if-token-present" if send_to_logfire is None else send_to_logfire,
