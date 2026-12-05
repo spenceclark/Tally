@@ -147,17 +147,25 @@ dependencies from `uv.lock` (Monty's sandbox runtime, DBOS, Logfire). Keys are p
 time, never built in.
 
 ```powershell
+docker run -p 8000:8000 --env-file .env -v tally-data:/data ghcr.io/spenceclark/tally:latest
+```
+
+Then open <http://localhost:8000>. `/data` holds the conversation store and the DBOS journal, so
+the volume keeps chats across restarts. `--env-file .env` passes your keys in; on a machine
+without a `.env`, use `-e ANTHROPIC_API_KEY=... -e LOGFIRE_TOKEN=...` instead.
+
+To run your own changes, build locally and run that instead:
+
+```powershell
 docker build -t tally .
 docker run -p 8000:8000 --env-file .env -v tally-data:/data tally
 ```
 
-Then open <http://localhost:8000>. `/data` holds the conversation store and the DBOS journal, so
-the volume keeps chats across restarts.
-
 `.github/workflows/docker.yml` builds it on GitHub: every pull request gets a build and a smoke
 test (`tally doctor` runs Monty, then `/healthz`, the chat page and the API are checked).
 Pushes to `main` and `v*` tags also publish an amd64 + arm64 image to
-`ghcr.io/<owner>/<repo>`.
+`ghcr.io/spenceclark/tally`, tagged `latest`, `main` and `sha-<commit>` (plus the version for
+a `v*` tag).
 
 ## Quality gate (all must be clean)
 
