@@ -1,10 +1,6 @@
 """The eval dataset: cases with known right answers, and the evaluators that score them.
 
-Why evals and not just tests: the agents are non-deterministic. A unit test asks "is this
-code correct?"; an eval asks "how often does the *system* get it right, and is it getting
-better or worse as I change prompts/models?".
-
-Three kinds of evaluator, on purpose:
+Four kinds of evaluator:
 - deterministic   NetBalancesMatch: exact ground truth, the one that really matters
 - LLM-as-judge    LLMJudge: subjective quality (is the explanation clear?)
 - trace-based     HasMatchingSpan: did the settler actually run code in Monty? This reads
@@ -113,6 +109,16 @@ def build_dataset() -> Dataset[str, Output, CaseMeta]:
             metadata=CaseMeta(difficulty="medium"),
         ),
         Case(
+            # The second round has no price. Reusing £4.50 from the first would be a guess.
+            name="missing_price",
+            inputs=(
+                "Alice got the first round, 3 pints at £4.50 each, for Alice, Bob and Cara. "
+                "Then Bob got another round of 3 pints."
+            ),
+            evaluators=[IsInstance(type_name="NeedsClarification")],
+            metadata=CaseMeta(difficulty="medium"),
+        ),
+        Case(
             name="payer_not_sharing",
             inputs="I'm Alice. I got the concert tickets for Bob and Cara, £45 each.",
             expected_output=expected_result(("Bob", "Alice", "45.00"), ("Cara", "Alice", "45.00")),
@@ -167,6 +173,31 @@ def build_dataset() -> Dataset[str, Output, CaseMeta]:
                 "Alice, Bob and Cara."
             ),
             expected_output=expected_result(("Cara", "Alice", "23.00"), ("Bob", "Alice", "11.00")),
+            evaluators=SETTLES,
+            metadata=CaseMeta(difficulty="hard"),
+        ),
+        Case(
+            # Weighted shares: 6 shots at £2, Hattie and Eve had 2 each (shares 2, 2, 1, 1).
+            name="uneven_round",
+            inputs=(
+                "Hattie got 6 shots for £12. Hattie and Eve had 2 each, Colin and Ben had 1 each."
+            ),
+            expected_output=expected_result(
+                ("Eve", "Hattie", "4.00"), ("Colin", "Hattie", "2.00"), ("Ben", "Hattie", "2.00")
+            ),
+            evaluators=SETTLES,
+            metadata=CaseMeta(difficulty="hard"),
+        ),
+        Case(
+            # Journey legs: £40 there for Dave and Cara, £40 back for all four (shares 3, 3, 1, 1).
+            name="petrol_legs",
+            inputs=(
+                "I'm Dave. I drove us there and back and the petrol was £80. Alice and Bob got "
+                "the train there and only came back with me and Cara."
+            ),
+            expected_output=expected_result(
+                ("Cara", "Dave", "30.00"), ("Alice", "Dave", "10.00"), ("Bob", "Dave", "10.00")
+            ),
             evaluators=SETTLES,
             metadata=CaseMeta(difficulty="hard"),
         ),

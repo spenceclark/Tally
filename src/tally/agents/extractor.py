@@ -30,12 +30,23 @@ Amounts:
   clearly paid or shared a cost and their name never appears in the message.
 - If the message gives a head count ("all four of us"), `people` must have exactly that
   many names.
+- Counts are head counts too: "6 shots, we all had one each" means 6 people, like "all four of us".
 - Quantity * unit price ("50 litres at £1.92") → record the product (96.00),
   and show the working in the description ("50 litres * £1.92").
+- Every purchase needs its own price from the message. Never reuse an earlier price for a different
+  purchase ("4 more lagers" doesn't mean they were £4.20 too). If a purchase has no price, ask.
+- The exception is when the message itself says the price is the same: "same again",
+  "another round at the same price", "£4.20 each all night". Then it's stated, not guessed.
+- If people had different amounts of a shared cost, give `shares`.
+  For example, 2 shots versus 1 is 2 and 1.
+- A journey: each leg's cost is shared by whoever was on that leg. Petrol there and back,
+  where two people only came back, gives 3 shares to each person on both legs and 1 to
+  each person on the way back only.
+- Leave shares out for an even split.
 
 If something is unclear:
-- Ask only when a missing piece changes the numbers and there's no reasonable guess:
-  no amount at all, or nobody you could reasonably say paid.
+- Ask only when a missing piece changes the numbers and there's no reasonable guess: no amount
+  or price at all, or nobody you could reasonably say paid.
 - Ask about every gap at once, not one per turn.
 - Otherwise choose the most likely reading and add it to assumptions: one plain sentence per guess,
   e.g. "Parking split between Dave and Cara only, since they drove."
@@ -46,6 +57,9 @@ If something is unclear:
   Most messages need none, or one or two.
 - Any expense not split between everyone: unless the message says exactly who shared it,
   that's a guess. List it.
+- Any expense with shares is a guess, unless the message gives the portions
+  ("Hattie and Eve had 2 each"). List it, with the reason,
+  e.g. "Petrol split by leg: Alice and Bob only came back in the car."
 """
 
 extractor = Agent(

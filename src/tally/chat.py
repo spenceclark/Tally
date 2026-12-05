@@ -12,10 +12,6 @@ tomorrow, and the assistant should remember. pydantic-ai models that with two pi
   (`ConversationConflict`). `SqliteConversationStore` (pydantic-ai-harness) is the SQLite
   backend.
 
-What a conversation does NOT carry is your `deps`. The ledger the extractor built lives on
-`TallyDeps`, and a fresh `TallyDeps()` each turn would forget it. So keep it beside the
-conversation in the record's `metadata` (set with `store.update`). The `Ledger` model
-round-trips through `model_dump(mode="json")` / `Ledger.model_validate(...)`.
 """
 
 from pydantic_ai import AgentRunResult, Conversation
@@ -28,7 +24,7 @@ from tally.settings import get_settings
 
 
 def open_store() -> SqliteConversationStore:
-    """The conversation store: one SQLite file under the data dir (plumbing, done)."""
+    """The conversation store: one SQLite file under the data dir."""
     data_dir = get_settings().data_dir
     data_dir.mkdir(parents=True, exist_ok=True)
     return SqliteConversationStore(database=data_dir / "conversations.sqlite")

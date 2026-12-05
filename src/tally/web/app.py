@@ -1,4 +1,4 @@
-"""A small web front end for the assistant (plumbing): a JSON API plus one chat page.
+"""A small web front end for the assistant: a JSON API plus one chat page.
 
     uv run tally serve            # then open http://127.0.0.1:8000
 
@@ -6,6 +6,7 @@ The API is a thin layer over `tally.chat.ask`, so the web chat and `tally ask` s
 conversation store: a chat started in either one shows up in both.
 
     GET  /                                  the chat page (static/index.html)
+    GET  /healthz                           liveness check (for the Docker HEALTHCHECK)
     GET  /api/conversations                 stored conversations, most recent first
     POST /api/conversations                 a fresh conversation id (stored on its first message)
     GET  /api/conversations/{id}            its messages, as user/assistant turns
@@ -128,11 +129,17 @@ def create_app(
     conversations = store if store is not None else open_store()
     app = FastAPI(title="Tally", description="Chat with the Tally assistant.")
     if observability:
-        logfire.instrument_fastapi(app)
+        # The container's health check calls /healthz every 30s; keep it out of the traces.
+        logfire.instrument_fastapi(app, excluded_urls="/healthz")
 
     @app.get("/", include_in_schema=False)
     async def index() -> FileResponse:
         return FileResponse(INDEX_PAGE)
+
+    @app.get("/healthz", include_in_schema=False)
+    async def healthz() -> dict[str, str]:
+        """For Docker's HEALTHCHECK: the app is up and serving."""
+        return {"status": "ok"}
 
     @app.get("/api/conversations")
     async def list_conversations() -> list[ConversationSummary]:

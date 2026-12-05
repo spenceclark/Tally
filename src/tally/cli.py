@@ -1,4 +1,4 @@
-"""Command line entry point (plumbing, done).
+"""Command line entry point.
 
     uv run tally doctor                       # check the wiring
     uv run tally settle "<message>"           # durable pipeline: extractor -> settler (DBOS)
@@ -148,10 +148,10 @@ def _serve(host: str, port: int) -> None:
     uvicorn.run(create_app(), host=host, port=port, log_level="warning")
 
 
-async def _eval() -> None:
+async def _eval() -> bool:
     from tally.evals.run import run_evals
 
-    await run_evals()
+    return await run_evals()
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -200,6 +200,7 @@ def main() -> None:
         case "serve":
             _serve(args.host, args.port)
         case "eval":
-            asyncio.run(_eval())
+            if not asyncio.run(_eval()):
+                sys.exit(1)  # so a script or CI step sees the failure
         case _:
             parser.error(f"unknown command {args.command!r}")

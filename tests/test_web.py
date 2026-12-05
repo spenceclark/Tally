@@ -43,6 +43,11 @@ async def test_the_chat_page_is_served(client: httpx.AsyncClient) -> None:
     assert "<title>Tally</title>" in response.text
 
 
+async def test_the_health_check_answers(client: httpx.AsyncClient) -> None:
+    response = await client.get("/healthz")
+    assert response.json() == {"status": "ok"}
+
+
 async def test_a_chat_round_trip(client: httpx.AsyncClient) -> None:
     new = await client.post("/api/conversations")
     assert new.status_code == 201

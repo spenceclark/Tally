@@ -43,6 +43,26 @@ def split_evenly(total: Decimal, ways: int) -> list[Decimal]:
     return result
 
 
+def split_by_shares(total: Decimal, shares: list[int]) -> list[Decimal]:
+    """Split `total` in proportion to `shares`, to the penny, adding up exactly to `total`."""
+    if not shares or any(s <= 0 for s in shares):
+        raise ValueError("Shares must be a non-empty list of positive integers")
+
+    if total < 0:
+        raise ValueError("Cannot split a negative total")
+
+    if total != total.quantize(Decimal("0.01")):
+        raise ValueError(f"total must be whole pennies, got {total}")
+
+    pennies = int(total * 100)
+    total_shares = sum(shares)
+    result = [Decimal(pennies * s // total_shares) / 100 for s in shares]
+    leftover = pennies - sum(int(r * 100) for r in result)
+    for i in range(leftover):
+        result[i] += Decimal("0.01")
+    return result
+
+
 # The stubs are what the model sees (in the run_code tool description) and what Monty
 # type-checks against. Keep them in sync with the functions above.
 STUBS = '''\
@@ -54,5 +74,15 @@ def split_evenly(total: Decimal, ways: int) -> list[Decimal]:
     Extra pennies go to the first amounts. total must be >= 0 and in whole pennies
     (round it first); ways must be >= 1. Raises ValueError otherwise.
     """
+
+def split_by_shares(total: Decimal, shares: list[int]) -> list[Decimal]:
+    """Split total in proportion to `shares`, to the penny, adding up exactly to `total`.
+
+    Shares must be a non-empty list of positive integers. total must be >= 0 and in whole pennies
+    (round it first). Extra pennies go to the first amounts.
+    Raises ValueError otherwise.
+    """
 '''
-money_module = ExternalModule({"split_evenly": split_evenly}, stubs=STUBS)
+money_module = ExternalModule(
+    {"split_evenly": split_evenly, "split_by_shares": split_by_shares}, stubs=STUBS
+)

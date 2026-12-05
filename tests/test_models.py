@@ -291,3 +291,47 @@ def test_equivalent_settlements_have_equal_balances() -> None:
         ]
     )
     assert chain.net_balances() == direct.net_balances()
+
+
+# ---------------------------------------------------------------- weighted shares
+
+
+def weighted(**weights: int) -> list[dict[str, object]]:
+    """Shares as the model sends them, e.g. weighted(Eve=2, Colin=1)."""
+    return [{"person": person, "weight": weight} for person, weight in weights.items()]
+
+
+def test_shares_must_name_everyone_in_split_between() -> None:
+    with pytest.raises(ValidationError, match="split_between"):
+        make_expense(shares=[{"person": "Alice", "weight": 2}])  # Bob is missing
+    with pytest.raises(ValidationError, match="split_between"):
+        make_expense(shares=weighted(Alice=2, Bob=1, Cara=1))  # Cara isn't sharing
+
+    with pytest.raises(ValidationError, match="only once"):
+        make_expense(shares=[*weighted(Alice=2, Bob=1), {"person": "Bob", "weight": 3}])
+
+
+def test_weights_follow_split_between_order() -> None:
+    assert make_expense(shares=weighted(Bob=1, Alice=3)).weights() == [3, 1]
+    assert make_expense().weights() == [1, 1]  # no shares: an even split
+
+
+def test_net_balances_with_shares() -> None:
+    """Petrol there and back, £80: Dave and Cara went both ways, Alice and Bob only came back."""
+    ledger = make_ledger(
+        people=["Dave", "Cara", "Alice", "Bob"],
+        expenses=[
+            expense_data(
+                amount="80.00",
+                paid_by="Dave",
+                split_between=["Dave", "Cara", "Alice", "Bob"],
+                shares=weighted(Dave=3, Cara=3, Alice=1, Bob=1),
+            )
+        ],
+    )
+    assert ledger.net_balances() == {
+        "Dave": Decimal("50.00"),  # paid 80, his share is 30
+        "Cara": Decimal("-30.00"),
+        "Alice": Decimal("-10.00"),
+        "Bob": Decimal("-10.00"),
+    }

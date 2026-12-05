@@ -1,4 +1,4 @@
-"""Durable execution with DBOS (plumbing, done).
+"""Durable execution with DBOS
 
 The problem: `tally settle` makes several paid model calls in a row. If the process dies
 halfway (crash, deploy, laptop lid), a plain rerun pays for all of them again.
@@ -14,9 +14,6 @@ DBOS fixes that by writing a journal to a database (here SQLite, so there's no s
 The rule that follows: code *between* steps must be deterministic, because it runs again on
 recovery. Agent tools are not steps. Our tools only read `deps`, so that's fine. A tool with a
 real side effect (sending a payment request, say) should be its own `@DBOS.step()`.
-
-Not the same as the conversation store (tally/chat.py). That keeps state *between* runs
-(a chat you come back to tomorrow). DBOS keeps state *within* one run so it can be resumed.
 """
 
 from collections.abc import Generator

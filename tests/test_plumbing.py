@@ -1,6 +1,5 @@
 """Smoke tests: prove each library is installed and wired. No API key or network needed.
 
-These deliberately don't touch your TODOs. Add your own tests alongside, e.g.:
 - test_money.py  : money.split_evenly (pure Python, write these first)
 - test_models.py : Pydantic validators reject bad data (pure, fast, no LLM)
 - test_agents.py : agents under `agent.override(model=TestModel())` / `FunctionModel`

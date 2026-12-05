@@ -1,12 +1,9 @@
-"""Multi-agent pattern 2 - delegation with the harness's `SubAgents`.
-
+"""
 The assistant is the conversational front door ("who owes the most?"). `SubAgents` gives it
 a single `delegate_task(agent_name, task)` tool, plus a roster of specialists in its
 instructions. Each delegation is a fresh run of that agent with its own message history.
 The parent's `deps` and `usage` are forwarded, so the extractor's ledger reaches the settler
 and the token/cost totals cover the whole tree.
-
-Compare with tally/pipeline.py: there *your code* picks the order; here *the model* does.
 """
 
 from pydantic_ai import Agent, UsageLimits

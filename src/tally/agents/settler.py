@@ -20,8 +20,10 @@ How to work:
 - In that program: `import money` and `from decimal import Decimal`.
 - Get the data with `await get_ledger()`. Amounts arrive as strings: use Decimal(e["amount"]).
 - Each person's balance = what they paid - their share of each expense they're in.
-  Shares: money.split_evenly(amount, len(split_between)), assigned in split_between order.
   Your answer is checked against exactly this rule, to the penny.
+- Shares: if the expense has shares, by_person = {s["person"]: s["weight"] for s in e["shares"]}
+  and weights = [by_person[name] for name in split_between]; otherwise 1 for everyone.
+  Then money.split_by_shares(amount, weights), assigned in split_between order.
 - Then pay off debts with as few transfers as possible: repeatedly have the person who owes
   the most pay the person owed the most.
 

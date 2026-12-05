@@ -16,11 +16,12 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    PositiveInt,
     computed_field,
     model_validator,
 )
 
-from tally.money import split_evenly
+from tally.money import split_by_shares
 
 # Constrained types for money and names
 type Money = Annotated[Decimal, Field(gt=0, decimal_places=2)]
@@ -45,6 +46,13 @@ class NeedsClarification(BaseModel):
     )
 
 
+class Share(BaseModel):
+    """One person's portion of an unevenly split expense."""
+
+    person: str = Field(description="Someone in the expense's split_between")
+    weight: PositiveInt = Field(description="Their portion: 2 pays twice what 1 pays")
+
+
 class Expense(BaseModel):
     """Each separate cost mentioned, one entry per payment."""
 
@@ -57,6 +65,30 @@ class Expense(BaseModel):
         min_length=1,
         description="Everyone who shares this cost, including the payer if they had some",
     )
+    shares: list[Share] | None = Field(
+        default=None,
+        description="Only when people had different amounts: one entry per person in "
+        "split_between, e.g. [{'person': 'Eve', 'weight': 2}, {'person': 'Colin', 'weight': 1}] "
+        "means Eve pays twice what Colin does. Leave it out for an even split.",
+    )
+
+    @model_validator(mode="after")
+    def shares_match_split_between(self) -> Self:
+        if self.shares is None:
+            return self
+        people = [share.person for share in self.shares]
+        if len(people) != len(set(people)):
+            raise ValueError("Each person can appear in shares only once")
+        if set(people) != set(self.split_between):
+            raise ValueError("Shares people must match split_between names")
+        return self
+
+    def weights(self) -> list[int]:
+        """Return the list of weights corresponding to the shares, default to 1 for even split."""
+        if self.shares is not None:
+            by_person = {share.person: share.weight for share in self.shares}
+            return [by_person[name] for name in self.split_between]
+        return [1] * len(self.split_between)
 
 
 class Transfer(BaseModel):
@@ -110,7 +142,7 @@ class Ledger(BaseModel):
         balances: defaultdict[str, Decimal] = defaultdict(Decimal)
 
         for expense in self.expenses:
-            splits = split_evenly(expense.amount, len(expense.split_between))
+            splits = split_by_shares(expense.amount, expense.weights())
             for name, share in zip(expense.split_between, splits, strict=True):
                 balances[name] -= share
             balances[expense.paid_by] += expense.amount

@@ -1,0 +1,26 @@
+# Only pyproject.toml, uv.lock, README.md and src/ go into the image. Everything else stays out,
+# above all secrets and local state.
+
+# Secrets / local state
+.env
+.env.*
+.logfire/
+.tally/
+
+# Environments, caches and build output
+.venv/
+__pycache__/
+*.py[oc]
+.ruff_cache/
+.pytest_cache/
+build/
+dist/
+
+# Not needed in the image
+.git/
+.github/
+.claude/
+.vscode/
+tests/
+Dockerfile
+.dockerignore
